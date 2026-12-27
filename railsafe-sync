@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RailSafe Sync — Togfører Tablet & Ramp Interlock Prototype</title>
+  <style>
+    :root {
+      --bg: #07090e; --card: #10141f; --border: #232a3d;
+      --text: #f4f6fb; --muted: #8e98b2;
+      --red: #ef4444; --amber: #f59e0b; --green: #10b981; --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      padding: 16px; display: flex; justify-content: center;
+    }
+    .wrap { max-width: 760px; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+    header {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+    }
+    .pill {
+      display: inline-block; font-family: ui-monospace, monospace; font-size: 0.74rem;
+      color: var(--blue); background: rgba(56, 189, 248, 0.12);
+      padding: 4px 10px; border-radius: 99px; margin-bottom: 8px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.55rem; letter-spacing: -0.4px; }
+    p { margin: 0; color: #cbd5e1; font-size: 0.94rem; line-height: 1.5; }
+    .mode-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 8px; border-radius: 14px;
+    }
+    .mode-btn {
+      padding: 11px; border-radius: 10px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-weight: 700;
+      font-size: 0.85rem; cursor: pointer; transition: 0.15s;
+    }
+    .mode-btn.active { background: #1a2133; color: var(--text); border-color: var(--blue); }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
+    .device {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .dev-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: ui-monospace, monospace; font-size: 0.76rem; color: var(--muted);
+      border-bottom: 1px solid var(--border); padding-bottom: 10px;
+    }
+    .status-banner {
+      padding: 14px; border-radius: 12px; font-weight: 800;
+      font-size: 0.95rem; text-align: center; letter-spacing: 0.3px;
+      transition: 0.25s;
+    }
+    .st-idle { background: #181f30; color: var(--muted); border: 1px solid #2a344d; }
+    .st-locked {
+      background: rgba(239, 68, 68, 0.16); color: #fca5a5;
+      border: 1px solid var(--red); animation: pulseRed 1.4s infinite alternate;
+    }
+    .st-ramp { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid var(--amber); }
+    .st-clear { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid var(--green); }
+    @keyframes pulseRed {
+      0% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 18px rgba(239, 68, 68, 0.28); }
+    }
+    .info-row {
+      display: flex; justify-content: space-between; font-size: 0.85rem;
+      background: #141927; padding: 9px 12px; border-radius: 8px;
+    }
+    .info-row span:first-child { color: var(--muted); }
+    .info-row span:last-child { font-weight: 600; font-family: ui-monospace, monospace; }
+    .ramp-vis {
+      background: #0b0e16; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; text-align: center;
+    }
+    .ramp-track {
+      display: flex; align-items: flex-end; justify-content: center; gap: 0;
+      height: 54px; margin: 8px 0;
+    }
+    .train-sill {
+      width: 90px; height: 42px; background: #26314a; border-top: 3px solid var(--blue);
+      border-radius: 6px 0 0 4px; font-size: 0.7rem; display: flex; align-items: center; justify-content: center;
+    }
+    .bridge {
+      width: 44px; height: 10px; background: var(--amber);
+      transform-origin: left center; transition: transform 0.4s ease, opacity 0.3s ease;
+      margin-bottom: 26px;
+    }
+    .bridge.stowed { transform: rotate(-75deg); opacity: 0.35; }
+    .bridge.deployed { transform: rotate(12deg); opacity: 1; }
+    .platform {
+      width: 90px; height: 28px; background: #1e2433; border-top: 3px solid #64748b;
+      border-radius: 0 6px 4px 0; font-size: 0.7rem; display: flex; align-items: center; justify-content: center;
+    }
+    .controls {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; display: grid; gap: 10px;
+    }
+    .step-btn {
+      width: 100%; padding: 14px; border-radius: 11px; border: none;
+      font-size: 0.95rem; font-weight: 800; cursor: pointer;
+      background: #ffffff; color: #07090e; transition: 0.15s;
+    }
+    .step-btn:disabled { background: #1b2234; color: #5b6682; cursor: not-allowed; }
+    .reset-btn {
+      width: 100%; padding: 11px; border-radius: 10px; background: transparent;
+      border: 1px solid var(--border); color: var(--muted); font-size: 0.85rem;
+      font-weight: 600; cursor: pointer;
+    }
+    .log {
+      font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--muted);
+      background: #0b0e16; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; line-height: 1.5;
+    }
+    footer { text-align: center; font-size: 0.78rem; color: var(--muted); padding: 6px 0 20px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="pill">PROTOTYPE // ACCESSIBILITY INTERLOCK SYSTEM</div>
+      <h1>RailSafe Sync — Togfører Tablet &amp; Automatic Bridge Ramp</h1>
+      <p>Interactive concept demo showing how syncing passenger wheelchair assistance directly with the train crew's departure tablet and an automated door-sill bridge ramp prevents passengers from ever being forgotten on board.</p>
+    </header>
+
+    <div class="mode-bar">
+      <button class="mode-btn active" id="modeNew" onclick="setMode('new')">✓ Proposed Sync System</button>
+      <button class="mode-btn" id="modeOld" onclick="setMode('old')">⚠ Current Manual System</button>
+    </div>
+
+    <div class="grid">
+      <div class="device">
+        <div class="dev-head"><span>PASSENGER APP // DSB ASSISTANCE</span><span id="paxState">STANDBY</span></div>
+        <div class="status-banner st-idle" id="paxBanner">No Active Assistance Trip</div>
+        <div class="info-row"><span>Passenger</span><span>Wheelchair User</span></div>
+        <div class="info-row"><span>Coach / Seat</span><span>Vogn 2 · Plads 14</span></div>
+        <div class="info-row"><span>Exit Station</span><span>Aarhus H · Spor 4</span></div>
+      </div>
+
+      <div class="device">
+        <div class="dev-head"><span>TOGFØRER TABLET // SPOR 4</span><span id="crewState">READY</span></div>
+        <div class="status-banner st-idle" id="crewBanner">INGEN AKTIV ASSISTANCE</div>
+        <div class="ramp-vis">
+          <div style="font-size:0.74rem; color:var(--muted);">DOOR-SILL BRIDGE RAMP (3D MODEL SYNC)</div>
+          <div class="ramp-track">
+            <div class="train-sill">VOGN 2</div>
+            <div class="bridge stowed" id="bridgeBar"></div>
+            <div class="platform">PERRON</div>
+          </div>
+          <div style="font-size:0.76rem; font-family:ui-monospace,monospace;" id="rampTxt">RAMP: STOWED (LOCKED)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="step-btn" id="b1" onclick="step1()">1. Book Wheelchair Assistance (Vogn 2 → Aarhus H)</button>
+      <button class="step-btn" id="b2" onclick="step2()" disabled>2. Train Arrives at Aarhus H (Trigger Station Check)</button>
+      <button class="step-btn" id="b3" onclick="step3()" disabled>3. Deploy Door-Sill Bridge Ramp</button>
+      <button class="step-btn" id="b4" onclick="step4()" disabled>4. Passenger Confirms Safe Exit → Release Lock</button>
+      <button class="reset-btn" onclick="resetSim()">↻ Reset Simulation</button>
+      <div class="log" id="logBox">System ready. Choose a mode above and run Step 1 to test the workflow.</div>
+    </div>
+
+    <footer>Designed &amp; coded by a 14-year-old autistic train enthusiast in Denmark • Paired with 3D-printed bridge ramp prototype</footer>
+  </div>
+
+  <script>
+    let mode = "new";
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById("modeNew").classList.toggle("active", m === "new");
+      document.getElementById("modeOld").classList.toggle("active", m === "old");
+      resetSim();
+    }
+
+    function setButtons(s1, s2, s3, s4) {
+      document.getElementById("b1").disabled = !s1;
+      document.getElementById("b2").disabled = !s2;
+      document.getElementById("b3").disabled = !s3;
+      document.getElementById("b4").disabled = !s4;
+    }
+
+    function log(msg) {
+      document.getElementById("logBox").innerText = msg;
+    }
+
+    function step1() {
+      document.getElementById("paxState").innerText = "BOOKED";
+      document.getElementById("paxBanner").className = "status-banner st-ramp";
+      document.getElementById("paxBanner").innerText = "Assistance Registered: Vogn 2";
+
+      if (mode === "new") {
+        document.getElementById("crewState").innerText = "SYNCED";
+        document.getElementById("crewBanner").className = "status-banner st-ramp";
+        document.getElementById("crewBanner").innerText = "SYNCED: VOGN 2 EXIT AT AARHUS H";
+        log("Step 1: Booking synced automatically to Togfører Tablet for Vogn 2.");
+      } else {
+        document.getElementById("crewState").innerText = "NO SYNC";
+        document.getElementById("crewBanner").className = "status-banner st-idle";
+        document.getElementById("crewBanner").innerText = "NO LIVE ALERT ON TABLET";
+        log("Step 1 (Old System): Booking logged in separate dispatch sheet—not synced to train departure lock.");
+      }
+      setButtons(false, true, false, false);
+    }
+function step2() {
+if (mode === "new") {
+document.getElementById("crewState").innerText = "LOCKED";
+document.getElementById("crewBanner").className = "status-banner st-locked";
+document.getElementById("crewBanner").innerText = "🔒 AFGANG LÅST — KØRESTOL I VOGN 2";
+document.getElementById("paxBanner").innerText = "Crew Alerted — Preparing Ramp";
+log("Step 2: Train stops at Aarhus H. Departure is hardware-locked (AFGANG LÅST) until Vogn 2 exit is verified.");
+setButtons(false, false, true, false);
+} else {
+document.getElementById("crewState").innerText = "DEPARTING";
+document.getElementById("crewBanner").className = "status-banner st-clear";
+document.getElementById("crewBanner").innerText = "KLAR TIL AFGANG (PASSENGER FORGOTTEN)";
+document.getElementById("paxBanner").className = "status-banner st-locked";
+document.getElementById("paxBanner").innerText = "⚠ STRANDED ON BOARD — NO RAMP";
+log("Step 2 (Old System Failure): Without a departure lock, staff miss Vogn 2 and the train prepares to depart with the passenger trapped inside.");
+setButtons(false, false, false, false);
+}
+}
+function step3() {
+const bridge = document.getElementById("bridgeBar");
+bridge.classList.remove("stowed");
+bridge.classList.add("deployed");
+document.getElementById("rampTxt").innerText = "RAMP: DEPLOYED TO PLATFORM";
+document.getElementById("paxBanner").className = "status-banner st-clear";
+document.getElementById("paxBanner").innerText = "Bridge Ramp Deployed — Safe to Roll Off";
+log("Step 3: Automated door-sill bridge ramp spans the gap between Vogn 2 and Spor 4.");
+setButtons(false, false, false, true);
+}
+function step4() {
+const bridge = document.getElementById("bridgeBar");
+bridge.classList.remove("deployed");
+bridge.classList.add("stowed");
+document.getElementById("rampTxt").innerText = "RAMP: STOWED (SAFE)";
+document.getElementById("paxState").innerText = "COMPLETED";
+document.getElementById("paxBanner").innerText = "✓ Safely on Platform (Aarhus H)";
+document.getElementById("crewState").innerText = "UNLOCKED";
+document.getElementById("crewBanner").className = "status-banner st-clear";
+document.getElementById("crewBanner").innerText = "✓ AFGANG FRIGIVET — SAFE TO DEPART";
+log("Step 4: Passenger confirmed safe exit. Ramp stowed and departure lock cleared.");
+setButtons(false, false, false, false);
+}
+function resetSim() {
+const bridge = document.getElementById("bridgeBar");
+bridge.classList.remove("deployed");
+bridge.classList.add("stowed");
+document.getElementById("rampTxt").innerText = "RAMP: STOWED (LOCKED)";
+document.getElementById("paxState").innerText = "STANDBY";
+document.getElementById("paxBanner").className = "status-banner st-idle";
+document.getElementById("paxBanner").innerText = "No Active Assistance Trip";
+document.getElementById("crewState").innerText = "READY";
+document.getElementById("crewBanner").className = "status-banner st-idle";
+document.getElementById("crewBanner").innerText = "INGEN AKTIV ASSISTANCE";
+setButtons(true, false, false, false);
+log("System reset. Tap Step 1 to run the simulation.");
+}
+  </script>
+</body>
+</html>
